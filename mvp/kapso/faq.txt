@@ -1,0 +1,10 @@
+Vencimento do DAS (Simples Nacional): dia 20 de cada mês, referente ao mês anterior. Se cair em fim de semana ou feriado, vence no dia útil anterior.
+Vencimento do DAS-MEI: dia 20 de cada mês.
+Prazo para enviar documentos ao escritório (teste): até o dia 5 de cada mês.
+Como enviar documentos: pode mandar o arquivo aqui mesmo no WhatsApp (PDF, XML, foto legível ou planilha). Um arquivo por mensagem ajuda a organizar.
+Segunda via da guia do DAS: a equipe do escritório envia por aqui; peça informando o mês.
+Extrato bancário: envie o extrato completo do mês de todas as contas da empresa, de preferência em PDF ou OFX.
+Notas de entrada: são as notas das compras e serviços que a empresa contratou no mês.
+Notas de saída: são as notas que a empresa emitiu para os clientes no mês.
+Horário de atendimento humano do escritório (teste): segunda a sexta, das 9h às 18h.
+Reforma tributária: a partir de janeiro de 2027 a CBS passa a ser cobrada e PIS/Cofins deixam de existir. Dúvidas sobre como isso afeta a sua empresa são respondidas pela equipe do escritório.
