@@ -26,7 +26,8 @@ Etapa 0 del plan de MVP (preparación sin código): landing y guion de entrevist
 ## Despliegue
 
 - **Landing (Railway):** https://landing-production-a1851b16.up.railway.app — proyecto Railway `auxiliar-digital-contable-br`, servicio `landing` (Caddy, ver [mvp/landing/Dockerfile](mvp/landing/Dockerfile)). Para redesplegar: `cd mvp/landing && railway up --service landing --ci`.
-- **Agente de prueba (Kapso):** [mvp/kapso/](mvp/kapso/) contiene el prompt, la base FAQ y `deploy_agent.py`, que crea un workflow con nodo agente y lo conecta a un número de WhatsApp vía la API de Kapso. Requiere en `.env` (no versionado) `KAPSO_API_KEY_CONTABIL` y `KAPSO_PHONE_NUMBER_ID_CONTABIL` de un proyecto Kapso dedicado. Primero `python3 -I mvp/kapso/deploy_agent.py` (simulación) y luego `--apply`.
+- **Backend del MVP (Etapa B, Railway):** https://backend-production-1005ea25.up.railway.app — recibe los mensajes del Sandbox de Kapso, archiva documentos, lleva el checklist, valida CBS/IBS, conversa con Claude e informa al contador. Detalles en [backend/README.md](backend/README.md).
+- **Agente de prueba anterior (Kapso, desactivado):** [mvp/kapso/](mvp/kapso/) contiene el prompt, la base FAQ y `deploy_agent.py`, que crea un workflow con nodo agente y lo conecta a un número de WhatsApp vía la API de Kapso. Requiere en `.env` (no versionado) `KAPSO_API_KEY_CONTABIL` y `KAPSO_PHONE_NUMBER_ID_CONTABIL` de un proyecto Kapso dedicado. Primero `python3 -I mvp/kapso/deploy_agent.py` (simulación) y luego `--apply`.
   - **Estado actual (prueba):** workflow `auxiliar-digital-teste` activo en el **Sandbox de WhatsApp de Kapso** (+56 9 2040 3095), dentro de un proyecto Kapso existente. Se desplegó con `python3 -I mvp/kapso/deploy_agent.py --key-var KAPSO_API_KEY --phone 597907523413541 --apply`. Para probarlo, unirse al Sandbox desde el panel de Kapso y escribirle al número.
 
 ## Ver la landing localmente
