@@ -49,3 +49,31 @@ ${dets}
 export const PDF_EXTRATO = Buffer.from(
   "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 75>>stream\nBT /F1 12 Tf 10 50 Td (Extrato Bancario Itau Agencia 1234 periodo 11/2026) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF",
 );
+
+/** PDF mínimo de una página con varias líneas de texto (Helvetica). */
+export function pdfComTexto(linhas: string[]): Buffer {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const stream = "BT /F1 10 Tf 20 780 Td 14 TL " + linhas.map((l) => `(${esc(l)}) Tj T*`).join(" ") + " ET";
+  return Buffer.from(
+    `%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF`,
+    "latin1",
+  );
+}
+
+export const TEXTO_DAS = [
+  "Documento de Arrecadacao do Simples Nacional",
+  "CNPJ Razao Social",
+  "12.345.678/0001-99 PADARIA PAO BOM LTDA",
+  "Periodo de Apuracao Vencimento Numero do Documento",
+  "Novembro/2026 22/12/2026 07.20.26345.1234567-8",
+  "Pagar este documento ate 22/12/2026",
+  "Valor Total do Documento 1.234,56",
+];
+
+export const TEXTO_DARF = [
+  "Documento de Arrecadacao de Receitas Federais DARF",
+  "CNPJ 98.765.432/0001-55",
+  "Periodo de Apuracao 30/11/2026",
+  "Data de Vencimento 19/12/2026",
+  "Valor Total 87,40",
+];

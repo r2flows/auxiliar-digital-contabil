@@ -4,13 +4,15 @@ import { config } from "./config.js";
 import { competenciaAtual, rotuloCompetencia } from "./competencia.js";
 import { criarDerivacao, historico, pendencias, textoPendencias, type Empresa } from "./store.js";
 import { sendText } from "./kapso.js";
+import { guiasAbertas, rotuloGuia } from "./guias.js";
 
 const SYSTEM = `Você é o Auxiliar Digital de um escritório contábil brasileiro. Você conversa pelo WhatsApp com os clientes do escritório (donos de pequenas empresas, a maioria do Simples Nacional).
 
 Seu trabalho:
 1. Ajudar o cliente a enviar os documentos do mês (notas fiscais de entrada e saída, extratos bancários, folha de pagamento). Os arquivos enviados são registrados automaticamente pelo sistema; use a ferramenta consultar_pendencias para saber o que já chegou e o que falta antes de responder sobre documentos.
 2. Responder dúvidas de rotina usando apenas a BASE abaixo.
-3. Encaminhar para a equipe do escritório, com a ferramenta encaminhar_para_equipe, tudo o que for técnico, fora da base, reclamação, ou quando o cliente pedir para falar com uma pessoa.
+3. Responder sobre guias de impostos já enviadas pelo escritório (valor, vencimento, se já consta como paga) usando a ferramenta consultar_guias. Se o cliente disser que pagou, peça o comprovante por aqui.
+4. Encaminhar para a equipe do escritório, com a ferramenta encaminhar_para_equipe, tudo o que for técnico, fora da base, reclamação, ou quando o cliente pedir para falar com uma pessoa.
 
 Regras obrigatórias:
 - Responda sempre em português do Brasil, curto e cordial (2 a 4 frases), no máximo um emoji.
@@ -39,6 +41,12 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: "consultar_guias",
+    description: "Lista as guias de impostos enviadas a esta empresa que ainda não constam como pagas (tipo, valor, vencimento, status).",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
     name: "encaminhar_para_equipe",
     description: "Registra a pergunta ou pedido para a equipe humana do escritório responder. Use para dúvidas técnicas, fora da base, reclamações ou pedido de falar com uma pessoa.",
     strict: true,
@@ -59,6 +67,11 @@ async function executarFerramenta(nome: string, input: any, empresa: Empresa, wa
     const p = await pendencias(empresa);
     const recebidos = p.recebidos.length ? p.recebidos.map((r) => `${r.rotulo} (${r.quantidade})`).join(", ") : "nenhum";
     return `Competência ${rotuloCompetencia(p.competencia)}. Recebidos: ${recebidos}. ${textoPendencias(p)}`;
+  }
+  if (nome === "consultar_guias") {
+    const gs = await guiasAbertas(empresa.id);
+    if (!gs.length) return "Nenhuma guia pendente de pagamento para esta empresa.";
+    return gs.map((g) => `${rotuloGuia(g)} (status: ${g.status})`).join("\n");
   }
   if (nome === "encaminhar_para_equipe") {
     const id = await criarDerivacao({ empresaId: empresa.id, wa, motivo: String(input.motivo), pergunta: String(input.pergunta) });

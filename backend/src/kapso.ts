@@ -13,17 +13,17 @@ export function verifySignature(rawBody: string, signature: string | undefined, 
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function sendText(to: string, body: string): Promise<{ ok: boolean; error?: string; id?: string }> {
+export interface KapsoResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+}
+
+async function postMessage(to: string, payload: Record<string, unknown>): Promise<KapsoResult> {
   const res = await fetch(`${META_V}/${config.kapsoPhoneNumberId()}/messages`, {
     method: "POST",
     headers: { "X-API-Key": config.kapsoApiKey(), "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      recipient_type: "individual",
-      to,
-      type: "text",
-      text: { body: body.slice(0, 4000) },
-    }),
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...payload }),
   });
   const text = await res.text();
   if (!res.ok) return { ok: false, error: `${res.status} ${text.slice(0, 300)}` };
@@ -32,6 +32,23 @@ export async function sendText(to: string, body: string): Promise<{ ok: boolean;
   } catch {
     return { ok: true };
   }
+}
+
+export function sendText(to: string, body: string): Promise<KapsoResult> {
+  return postMessage(to, { type: "text", text: { body: body.slice(0, 4000) } });
+}
+
+/** Documento por enlace público (el PDF se sirve desde el backend). */
+export function sendDocument(to: string, link: string, filename: string, caption: string): Promise<KapsoResult> {
+  return postMessage(to, { type: "document", document: { link, filename, caption: caption.slice(0, 1000) } });
+}
+
+/** Plantilla aprobada (necesaria fuera de la ventana de 24 h). Header de documento opcional. */
+export function sendTemplate(to: string, name: string, lang: string, bodyParams: string[], headerDocument?: { link: string; filename: string }): Promise<KapsoResult> {
+  const components: unknown[] = [];
+  if (headerDocument) components.push({ type: "header", parameters: [{ type: "document", document: headerDocument }] });
+  if (bodyParams.length) components.push({ type: "body", parameters: bodyParams.map((t) => ({ type: "text", text: t.slice(0, 1000) })) });
+  return postMessage(to, { type: "template", template: { name, language: { code: lang }, components } });
 }
 
 export interface DownloadedMedia {

@@ -55,6 +55,12 @@
 14. Quais são as perguntas que os clientes mais repetem? (pedir 3 exemplos reais)
 15. "Se você pudesse tirar **uma** tarefa da sua equipe amanhã, qual seria?"
 
+### Bloco 4b — Guias e serviços extras (2 min)
+- Como vocês entregam as guias (DAS, DARF, FGTS) hoje? Quantas voltam com dúvida ou são pagas com atraso?
+- Vocês sabem quais clientes já pagaram? Como conferem?
+- Quantos clientes do Simples pediram (ou deveriam ter pedido) para recolher IBS/CBS por fora do DAS? Como vão cobrar essa análise?
+- Vocês ofereceriam aos clientes um alerta de pendências fiscais (e-CAC, CND) como serviço pago? Por quanto?
+
 ### Bloco 5 — Teste da solução e disposição a pagar (4 min)
 *(Só agora apresentar a ideia, em 30 segundos.)*
 > "Estamos testando um auxiliar que fala com os seus clientes pelo WhatsApp oficial: cobra os documentos na data certa, recebe e organiza por empresa e mês, responde vencimento e manda guia, e confere as notas para CBS/IBS. Toda semana você recebe um relatório com o que falta e quais clientes precisam de atenção. O contador continua revisando tudo."

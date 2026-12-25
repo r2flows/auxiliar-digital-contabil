@@ -5,8 +5,8 @@ import { config } from "./config.js";
 import { isXml, validarXml, type ResultadoNFe } from "./validator.js";
 import { competenciaAtual } from "./competencia.js";
 
-export type TipoDoc = "nfe_saida" | "nfe_entrada" | "nfse" | "extrato" | "folha" | "guia" | "outro";
-const TIPOS: TipoDoc[] = ["nfe_saida", "nfe_entrada", "nfse", "extrato", "folha", "guia", "outro"];
+export type TipoDoc = "nfe_saida" | "nfe_entrada" | "nfse" | "extrato" | "folha" | "guia" | "comprovante" | "outro";
+const TIPOS: TipoDoc[] = ["nfe_saida", "nfe_entrada", "nfse", "extrato", "folha", "guia", "comprovante", "outro"];
 
 export interface Classificacao {
   tipo: TipoDoc;
@@ -35,6 +35,7 @@ function porNome(filename: string): TipoDoc | null {
   const f = filename.toLowerCase();
   if (/\.ofx$|extrato|statement/.test(f)) return "extrato";
   if (/folha|holerite|pro-?labore|contracheque/.test(f)) return "folha";
+  if (/comprovante|recibo|pix|pagamento/.test(f)) return "comprovante";
   if (/\bdas\b|darf|guia|gps|fgts/.test(f)) return "guia";
   return null;
 }
@@ -123,7 +124,7 @@ export async function classificar(opts: {
     `Classifique este documento enviado por uma pequena empresa ao seu escritório contábil no Brasil e chame a ferramenta registrar_classificacao.\n` +
     `Nome do arquivo: ${filename || "(sem nome)"}. Legenda: ${opts.legenda || "(nenhuma)"}.\n` +
     `CNPJ da empresa cliente: ${opts.cnpjEmpresa || "desconhecido"} (se ela for a emitente, é nota de saída; se for a destinatária, é de entrada).\n` +
-    `Tipos: nfe_saida, nfe_entrada, nfse, extrato (extrato bancário), folha (folha de pagamento/holerite/pró-labore), guia (DAS, DARF, guias e comprovantes de imposto), outro.`;
+    `Tipos: nfe_saida, nfe_entrada, nfse, extrato (extrato bancário), folha (folha de pagamento/holerite/pró-labore), guia (DAS, DARF ou outra guia de imposto ainda a pagar), comprovante (comprovante de pagamento: recibo bancário, Pix, autenticação de pagamento de guia), outro.`;
   const isPdf = mime === "application/pdf" || head.startsWith("%PDF");
   const imgMime = (["image/jpeg", "image/png", "image/webp", "image/gif"] as const).find((m) => mime.startsWith(m));
   try {

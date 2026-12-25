@@ -1,4 +1,5 @@
 import pg from "pg";
+import { randomBytes } from "node:crypto";
 import { config } from "./config.js";
 
 let pool: pg.Pool | null = null;
@@ -97,6 +98,49 @@ CREATE TABLE IF NOT EXISTS webhook_eventos (
   chave TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- P0: ajustes por escritório, estado de mensajes, guías y recordatorios
+ALTER TABLE escritorios ADD COLUMN IF NOT EXISTS prazo_documentos INT NOT NULL DEFAULT 5;
+ALTER TABLE escritorios ADD COLUMN IF NOT EXISTS painel_token TEXT UNIQUE;
+ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS status TEXT;
+
+CREATE TABLE IF NOT EXISTS guias (
+  id BIGSERIAL PRIMARY KEY,
+  escritorio_id INT NOT NULL REFERENCES escritorios(id),
+  empresa_id INT REFERENCES empresas(id),
+  tipo TEXT NOT NULL,
+  cnpj TEXT,
+  competencia TEXT,
+  valor NUMERIC(14,2),
+  vencimento DATE,
+  filename TEXT,
+  conteudo BYTEA NOT NULL,
+  sha256 TEXT NOT NULL,
+  -- pendente_revisao | pronta | enviada | entregue | lida | paga | falha
+  status TEXT NOT NULL,
+  motivo_falha TEXT,
+  link_token TEXT NOT NULL UNIQUE,
+  wa_message_id TEXT,
+  enviada_em TIMESTAMPTZ,
+  lida_em TIMESTAMPTZ,
+  paga_em TIMESTAMPTZ,
+  comprovante_doc_id BIGINT REFERENCES documentos(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (escritorio_id, sha256)
+);
+CREATE INDEX IF NOT EXISTS guias_empresa_idx ON guias (empresa_id, status);
+CREATE INDEX IF NOT EXISTS guias_wamid_idx ON guias (wa_message_id);
+
+CREATE TABLE IF NOT EXISTS lembretes (
+  id BIGSERIAL PRIMARY KEY,
+  empresa_id INT NOT NULL REFERENCES empresas(id),
+  tipo TEXT NOT NULL,
+  referencia TEXT NOT NULL,
+  etapa TEXT NOT NULL,
+  resultado TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (empresa_id, tipo, referencia, etapa)
+);
 `;
 
 export async function migrate(): Promise<void> {
@@ -106,4 +150,9 @@ export async function migrate(): Promise<void> {
     `INSERT INTO escritorios (id, nome) VALUES (1, 'Contábil Exemplo (demo)') ON CONFLICT (id) DO NOTHING`,
   );
   await db().query(`SELECT setval('escritorios_id_seq', GREATEST((SELECT MAX(id) FROM escritorios), 1))`);
+  // Token del panel para escritórios que todavía no tienen
+  const sem = await db().query<{ id: number }>(`SELECT id FROM escritorios WHERE painel_token IS NULL`);
+  for (const r of sem.rows) {
+    await db().query(`UPDATE escritorios SET painel_token = $1 WHERE id = $2`, [randomBytes(24).toString("hex"), r.id]);
+  }
 }

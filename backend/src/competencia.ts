@@ -27,6 +27,7 @@ export const ROTULO_TIPO: Record<string, string> = {
   nfse: "Notas fiscais de serviço (NFS-e)",
   extrato: "Extrato bancário",
   folha: "Folha de pagamento / pró-labore",
-  guia: "Guia / comprovante de imposto",
+  guia: "Guia de imposto",
+  comprovante: "Comprovante de pagamento",
   outro: "Outro documento",
 };

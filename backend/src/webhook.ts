@@ -7,13 +7,14 @@ import { responder } from "./agent.js";
 import { registrarUsoWhatsapp } from "./llm.js";
 import { ROTULO_TIPO, rotuloCompetencia } from "./competencia.js";
 import { custoMesUsd, obterOuCriarEmpresa, pendencias, registrarMensagem, textoPendencias, type Empresa } from "./store.js";
+import { atualizarStatusPorMensagem, registrarComprovante, rotuloGuia } from "./guias.js";
 
 const MEDIA_TYPES = new Set(["document", "image"]);
 
 async function enviar(empresa: Empresa | null, wa: string, texto: string): Promise<void> {
   const r = await sendText(wa, texto);
   if (!r.ok) console.error(`[enviar] falha para ${wa}: ${r.error}`);
-  await registrarMensagem({ empresaId: empresa?.id ?? null, wa, direcao: "out", tipo: "text", texto, waMessageId: r.id ?? null });
+  await registrarMensagem({ empresaId: empresa?.id ?? null, wa, direcao: "out", tipo: r.ok ? "text" : "text_nao_enviado", texto, waMessageId: r.id ?? null });
   if (r.ok) await registrarUsoWhatsapp(empresa?.escritorio_id ?? null);
 }
 
@@ -21,6 +22,25 @@ async function enviar(empresa: Empresa | null, wa: string, texto: string): Promi
 export function eventos(payload: any): any[] {
   if (payload?.batch && Array.isArray(payload.data)) return payload.data;
   return payload?.message ? [payload] : [];
+}
+
+const STATUS_EVENTOS: Record<string, "delivered" | "read" | "failed"> = {
+  "whatsapp.message.delivered": "delivered",
+  "whatsapp.message.read": "read",
+  "whatsapp.message.failed": "failed",
+};
+
+/** Eventos de estado (entregado/leído/fallido) de mensajes salientes: actualizan guías y mensajes. */
+export async function processarStatus(evento: string, ev: any): Promise<void> {
+  const st = STATUS_EVENTOS[evento];
+  const id: string | undefined = ev?.message?.id ?? ev?.message_id ?? ev?.status?.id ?? ev?.wamid ?? ev?.id;
+  // Registro del formato (sin contenido de mensajes) para confirmar el payload real de Kapso
+  console.log(`[status] ${evento} id=${id ?? "?"} chaves=${Object.keys(ev ?? {}).join(",")} msg=${Object.keys(ev?.message ?? {}).join(",")}`);
+  if (st && id) await atualizarStatusPorMensagem(id, st);
+}
+
+export function eventoDeStatus(evento: string | undefined): boolean {
+  return !!evento && evento in STATUS_EVENTOS;
 }
 
 export async function processarEvento(ev: any): Promise<void> {
@@ -91,6 +111,13 @@ export async function registrarDocumento(
   );
   if (!ins.length) {
     return { novo: false, classificacao: c, texto: "Esse arquivo já tinha sido recebido antes, então não precisei registrar de novo. 👍" };
+  }
+  if (c.tipo === "comprovante") {
+    const g = await registrarComprovante(empresa.id, Number(ins[0].id));
+    const texto = g
+      ? `Comprovante recebido ✅ A guia ${rotuloGuia(g)} ficou registrada como paga. Obrigado!`
+      : "Comprovante recebido ✅ Vou deixar registrado para a equipe conferir.";
+    return { novo: true, classificacao: c, texto };
   }
   let texto = `Recebido ✅ ${ROTULO_TIPO[c.tipo] ?? "Documento"} (${rotuloCompetencia(c.competencia)}).`;
   if (c.validacao?.modelo === "nfe" && c.validacao.status !== "ok") {

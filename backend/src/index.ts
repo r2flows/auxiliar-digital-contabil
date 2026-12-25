@@ -4,7 +4,9 @@ import { timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
 import { migrate, q } from "./db.js";
 import { verifySignature } from "./kapso.js";
-import { eventos, jaProcessado, processarEvento, registrarDocumento } from "./webhook.js";
+import { eventoDeStatus, eventos, jaProcessado, processarEvento, processarStatus, registrarDocumento } from "./webhook.js";
+import { painel } from "./painel.js";
+import { iniciarScheduler, rodarLembretes } from "./scheduler.js";
 import type { Empresa } from "./store.js";
 import { exportarZip, relatorioHtml, dadosRelatorio } from "./report.js";
 import { competenciaAtual } from "./competencia.js";
@@ -23,7 +25,8 @@ app.post("/webhooks/kapso", async (c) => {
     return c.json({ error: "assinatura inválida" }, 401);
   }
   const evento = c.req.header("x-webhook-event");
-  if (evento && evento !== "whatsapp.message.received") return c.json({ ignored: evento });
+  const status = eventoDeStatus(evento);
+  if (evento && evento !== "whatsapp.message.received" && !status) return c.json({ ignored: evento });
   if (await jaProcessado(c.req.header("x-idempotency-key"))) return c.json({ duplicate: true });
   let payload: unknown;
   try {
@@ -31,11 +34,12 @@ app.post("/webhooks/kapso", async (c) => {
   } catch {
     return c.json({ error: "json inválido" }, 400);
   }
-  const evs = eventos(payload);
+  const evs = status ? ((payload as any)?.batch && Array.isArray((payload as any).data) ? (payload as any).data : [payload]) : eventos(payload);
   queueMicrotask(async () => {
     for (const ev of evs) {
       try {
-        await processarEvento(ev);
+        if (status) await processarStatus(evento!, ev);
+        else await processarEvento(ev);
       } catch (e) {
         console.error("[webhook] erro ao processar evento:", e);
       }
@@ -114,10 +118,31 @@ app.post("/admin/empresas/:id/documentos", async (c) => {
 
 app.get("/admin/conversa/:wa", async (c) => {
   const rows = await q(
-    `SELECT direcao, tipo, texto, created_at FROM mensagens WHERE wa_contato = $1 ORDER BY created_at DESC, id DESC LIMIT 100`,
+    `SELECT direcao, tipo, texto, status, created_at FROM mensagens WHERE wa_contato = $1 ORDER BY created_at DESC, id DESC LIMIT 100`,
     [c.req.param("wa").replace(/\D/g, "")],
   );
   return c.json(rows.reverse());
+});
+
+app.get("/admin/painel-link", async (c) => {
+  const e = (await q<{ painel_token: string }>(`SELECT painel_token FROM escritorios WHERE id = $1`, [Number(c.req.query("escritorio") ?? 1)]))[0];
+  return e ? c.json({ url: `${config.publicUrl}/painel?t=${e.painel_token}` }) : c.json({ error: "não encontrado" }, 404);
+});
+
+app.patch("/admin/escritorios/:id", async (c) => {
+  const b = await c.req.json<{ prazo_documentos?: number; nome?: string; whatsapp_contador?: string }>();
+  const rows = await q(
+    `UPDATE escritorios SET prazo_documentos = COALESCE($1, prazo_documentos), nome = COALESCE($2, nome), whatsapp_contador = COALESCE($3, whatsapp_contador) WHERE id = $4 RETURNING id, nome, prazo_documentos`,
+    [b.prazo_documentos ?? null, b.nome ?? null, b.whatsapp_contador ?? null, Number(c.req.param("id"))],
+  );
+  return rows.length ? c.json(rows[0]) : c.json({ error: "não encontrado" }, 404);
+});
+
+// ?forcar=1 ignora el horario comercial; ?agora=ISO simula la fecha (pruebas)
+app.post("/admin/lembretes/rodar", async (c) => {
+  const agora = c.req.query("agora") ? new Date(String(c.req.query("agora"))) : undefined;
+  if (agora && Number.isNaN(agora.getTime())) return c.json({ error: "agora inválido" }, 400);
+  return c.json(await rodarLembretes({ forcar: c.req.query("forcar") === "1", agora }));
 });
 
 app.patch("/admin/derivacoes/:id", async (c) => {
@@ -126,5 +151,8 @@ app.patch("/admin/derivacoes/:id", async (c) => {
   return rows.length ? c.json(rows[0]) : c.json({ error: "não encontrado" }, 404);
 });
 
+app.route("/", painel);
+
 await migrate();
+iniciarScheduler();
 serve({ fetch: app.fetch, port: config.port }, (info) => console.log(`Auxiliar Digital backend na porta ${info.port} (modelo ${config.model})`));
